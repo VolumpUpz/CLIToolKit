@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "SearchFileInFolder": {
+      "commandName": "Project",
+      "commandLineArgs": "--path \"D:\\Projects\" --mode \"contains\" --search \"0.1897541527135711\""
+    }
+  }
+}

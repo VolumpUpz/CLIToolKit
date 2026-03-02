@@ -1,0 +1,124 @@
+# ============================================================
+# .NET / C#
+# ============================================================
+
+## Build output
+bin/
+obj/
+out/
+publish/
+
+## NuGet packages
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+project.lock.json
+project.assets.json
+project.fragment.lock.json
+
+## MSBuild
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# ============================================================
+# Visual Studio
+# ============================================================
+
+.vs/
+*.rsuser
+*.vsp
+*.vspx
+*.sap
+
+## Rider
+.idea/
+*.sln.iml
+
+## VS Code
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+
+# ============================================================
+# User Secrets (never commit — contain connection strings)
+# ============================================================
+
+# Windows: %APPDATA%\Microsoft\UserSecrets\
+# Linux/macOS: ~/.microsoft/usersecrets/
+secrets.json
+appsettings.secrets.json
+
+# ============================================================
+# Environment / Configuration overrides (may contain secrets)
+# ============================================================
+
+appsettings.Development.json
+appsettings.Local.json
+appsettings.Production.json
+.env
+.env.*
+!.env.example
+
+# ============================================================
+# Test results
+# ============================================================
+
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+coverage*/
+
+# ============================================================
+# Publish / Release artifacts
+# ============================================================
+
+/publish/
+*.zip
+*.tar.gz
+*.exe
+*.dll
+!**/*.Tests/**/*.dll
+
+# ============================================================
+# Logs
+# ============================================================
+
+*.log
+logs/
+*.dat.bak
+
+# ============================================================
+# OS generated
+# ============================================================
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Linux
+*~
+
+# ============================================================
+# Temporary files
+# ============================================================
+
+*.tmp
+*.temp
+*.cache
+*.bak
+*.orig
+*.swp

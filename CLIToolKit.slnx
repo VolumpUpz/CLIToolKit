@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="CoreUtils/CoreUtils.csproj" />
+  <Project Path="SearchFileInFolder/SearchFileInFolder.csproj" />
+</Solution>
