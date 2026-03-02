@@ -59,7 +59,7 @@ namespace SearchFileInFolder.Services
             }
         }
 
-        public  async Task CreateTableIfNotExistsAsync(string tableName, Dictionary<string, string> columns, CancellationToken cancellationToken = default)
+        public async Task CreateTableIfNotExistsAsync(string tableName, Dictionary<string, string> columns, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(tableName))
                 throw new ArgumentException("Table name is required.");
@@ -98,7 +98,7 @@ namespace SearchFileInFolder.Services
             cmd.Parameters.AddWithValue("@TableName", tableName);
 
             await cmd.ExecuteNonQueryAsync(cancellationToken);
-
+            Console.WriteLine();
             Logger.Info("Table is Ready");
         }
 
@@ -116,8 +116,9 @@ namespace SearchFileInFolder.Services
                 using var command = new SqlCommand(sql, connection);
                 command.Parameters.AddWithValue("@Value", value ?? DBNull.Value);
 
-               
-                var id =  await command.ExecuteNonQueryAsync(cancellationToken);
+
+                var id = await command.ExecuteNonQueryAsync(cancellationToken);
+                Console.WriteLine();
                 Logger.Info($"Removed records successfully: '{value}'.");
                 return id;
             }
@@ -178,7 +179,7 @@ namespace SearchFileInFolder.Services
                 }
 
                 await bulkCopy.WriteToServerAsync(table, ct);
-
+                Console.WriteLine();
                 Logger.Info($"Inserted {table.Rows.Count} records successfully.");
             }
             catch (Exception)

@@ -1,5 +1,6 @@
 ﻿using CoreUtils.Enums;
 using CoreUtils.Models;
+using Microsoft.Extensions.FileSystemGlobbing;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -10,7 +11,7 @@ namespace CoreUtils.Services
 {
     public class FileStreamService
     {
-        public async Task<IReadOnlyCollection<SearchFileResult>> SearchInFileAsync(string filePath, string search, SearchMode mode, CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyCollection<SearchFileResult>> FileStreamSearchInFileAsync(string rootPath,string filePath, string search, SearchMode mode, CancellationToken cancellationToken = default)
         {
             var results = new List<SearchFileResult>();
 
@@ -39,12 +40,16 @@ namespace CoreUtils.Services
 
                 using var reader = new StreamReader(stream);
 
+                int lineNumber = 0;
+
                 while (!reader.EndOfStream)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
 
                     var line = await reader.ReadLineAsync(cancellationToken);
                     if (line is null) continue;
+
+                    lineNumber++;
 
                     if (mode == SearchMode.Regex)
                     {
@@ -53,9 +58,11 @@ namespace CoreUtils.Services
                         {
                             results.Add(new SearchFileResult
                             {
-                                FileName = filePath,
+                                Path = GetProjectRelativeFolder(rootPath, filePath),
+                                FileName = Path.GetFileName(filePath),
                                 SearchPattern = match.Value,
-                                //Match = match.Value
+                                LineNumber = lineNumber,
+                                LineContent = line
                             });
                         }
                     }
@@ -65,8 +72,12 @@ namespace CoreUtils.Services
                         {
                             results.Add(new SearchFileResult
                             {
-                                FileName = filePath,
-                                SearchPattern = search
+                                Path = GetProjectRelativeFolder(rootPath,filePath),
+                                FileName = Path.GetFileName(filePath),
+                                SearchPattern = search,
+                                LineNumber = lineNumber,
+                                LineContent = line
+
                             });
                         }
                     }
@@ -83,6 +94,17 @@ namespace CoreUtils.Services
             }
 
             return results;
+        }
+
+
+        public static string GetProjectRelativeFolder(string root, string filePath)
+        {
+            var directory = Path.GetDirectoryName(filePath)!;
+            var relative = Path.GetRelativePath(root, directory);
+
+            return relative == "."
+                ? Path.GetFileName(root) + @"\"
+                : Path.GetFileName(root) + @"\" + relative;
         }
     }
 }
