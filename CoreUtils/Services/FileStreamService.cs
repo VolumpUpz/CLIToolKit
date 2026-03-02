@@ -11,23 +11,23 @@ namespace CoreUtils.Services
 {
     public class FileStreamService
     {
-        public async Task<IReadOnlyCollection<SearchFileResult>> FileStreamSearchInFileAsync(string rootPath,string filePath, string search, SearchMode mode, CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyCollection<SearchFileResult>> FileStreamSearchInFileAsync(string rootPath, string filePath, string search, SearchMode mode,Regex compileRegex, CancellationToken cancellationToken = default)
         {
             var results = new List<SearchFileResult>();
 
-            Regex? regex = null;
+            //Regex? regex = null;
 
-            if (mode == SearchMode.Regex)
-            {
-                try
-                {
-                    regex = new Regex(search, RegexOptions.Compiled);
-                }
-                catch (Exception ex)
-                {
-                    throw new ArgumentException($"Invalid regex pattern: {ex.Message}");
-                }
-            }
+            //if (mode == SearchMode.Regex)
+            //{
+            //    try
+            //    {
+            //        regex = new Regex(search, RegexOptions.Compiled);
+            //    }
+            //    catch (Exception ex)
+            //    {
+            //        throw new ArgumentException($"Invalid regex pattern: {ex.Message}");
+            //    }
+            //}
             try
             {
                 using var stream = new FileStream(
@@ -53,7 +53,7 @@ namespace CoreUtils.Services
 
                     if (mode == SearchMode.Regex)
                     {
-                        var matches = regex!.Matches(line);
+                        var matches = compileRegex!.Matches(line);
                         foreach (Match match in matches)
                         {
                             results.Add(new SearchFileResult
@@ -72,7 +72,7 @@ namespace CoreUtils.Services
                         {
                             results.Add(new SearchFileResult
                             {
-                                Path = GetProjectRelativeFolder(rootPath,filePath),
+                                Path = GetProjectRelativeFolder(rootPath, filePath),
                                 FileName = Path.GetFileName(filePath),
                                 SearchPattern = search,
                                 LineNumber = lineNumber,
@@ -85,12 +85,27 @@ namespace CoreUtils.Services
             }
             catch (IOException ex)
             {
-                // ignore file lock
-                throw;
+                results.Add(new SearchFileResult
+                {
+                    Path = GetProjectRelativeFolder(rootPath, filePath),
+                    FileName = Path.GetFileName(filePath),
+                    SearchPattern = search,
+                    LineNumber = 0,
+                    LineContent = string.Empty,
+                    ErrorMessage = $"IO error: {ex.Message}"
+                });
             }
             catch (Exception)
             {
-                throw;
+                results.Add(new SearchFileResult
+                {
+                    Path = GetProjectRelativeFolder(rootPath, filePath),
+                    FileName = Path.GetFileName(filePath),
+                    SearchPattern = search,
+                    LineNumber = 0,
+                    LineContent = string.Empty,
+                    ErrorMessage = $"Unexpected error while processing the file."
+                });
             }
 
             return results;

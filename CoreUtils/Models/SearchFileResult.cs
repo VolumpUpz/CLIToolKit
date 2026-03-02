@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Text.Json.Serialization;
 
 namespace CoreUtils.Models
 {
@@ -12,5 +13,8 @@ namespace CoreUtils.Models
 
         public int LineNumber { get; set; } = 0;
         public string LineContent { get; set; } = string.Empty;
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ErrorMessage { get; set; }
     }
 }

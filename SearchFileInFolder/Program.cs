@@ -5,12 +5,16 @@ using CoreUtils.Extensions;
 using CoreUtils.Models;
 using CoreUtils.Services;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using SearchFileInFolder;
+using SearchFileInFolder.Channels;
+using SearchFileInFolder.Models;
 using SearchFileInFolder.Services;
 using System.Collections.Concurrent;
 using System.CommandLine;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading.Channels;
 
 var pathOption = new Option<string>("--path")
     .Required()
@@ -40,10 +44,11 @@ var config = AppConfiguration.Build();
 
 string connectionString = config.GetConnectionString("DefaultConnection") ?? "";
 
-string[] filterExtensions = config.GetSection("AppSettings:FilterExtensionFiles").Get<string[]>() ?? Array.Empty<string>();
-
+var appSettings = config.GetSection("AppSettings").Get<AppSettings>() ?? new AppSettings();
+string[] filterExtensions = appSettings.FilterExtensionFiles.ToArray() ?? Array.Empty<string>();
 var extensions = new HashSet<string>(filterExtensions, StringComparer.OrdinalIgnoreCase);
 
+int workerCount = appSettings.ChannelWorker > 0 ? appSettings.ChannelWorker : 4;
 
 root.SetAction(async (parseResult, cancellationToken) =>
 {
@@ -64,7 +69,6 @@ root.SetAction(async (parseResult, cancellationToken) =>
             throw new DirectoryNotFoundException($"Folder not found: {path}");
         }
 
-        var files = Directory.EnumerateFiles(path, "*.*", SearchOption.AllDirectories).Where(f => extensions.Contains(Path.GetExtension(f)));
 
         Regex? regex = null;
 
@@ -87,41 +91,45 @@ root.SetAction(async (parseResult, cancellationToken) =>
                 throw new ArgumentException("Search string cannot be empty or whitespace.");
         }
 
-        var fileStreamService = new FileStreamService();
 
-        var uniqueDict = new ConcurrentDictionary<(string Path, string FileName, string SearchPattern, int LineNumber, string LineContent), SearchFileResult>();
 
+        var uniqueDict = new ConcurrentDictionary<(string Path, string FileName, string SearchPattern, int LineNumber), SearchMatchResult>();
+        var uniqueErrorDict = new ConcurrentDictionary<(string Path, string FileName, string SearchPattern, int LineNumber), SearchFileResult>();
         spinner.Start();
 
-        await Parallel.ForEachAsync(files, cancellationToken, async (file, ct) =>
+        var searchMode = mode.Equals("regex", StringComparison.OrdinalIgnoreCase) ? SearchMode.Regex : SearchMode.Contains;
+
+        #region Channel
+
+        //int workerCount = 2;
+        Logger.Info($"Using {workerCount} worker(s) for processing files.");
+
+        var fileStreamService = new FileStreamService();
+        FileSearchChannel fileSearchChannel = new FileSearchChannel(fileStreamService);
+        var channelResults = await fileSearchChannel.SearchFilesAsync(path, searchMode, search, extensions, workerCount, regex, cancellationToken);
+
+
+
+        foreach (var r in channelResults)
         {
-            try
+            if (string.IsNullOrEmpty(r.ErrorMessage))
             {
-                var sqlService = new SqlService(connectionString);
-                var searchMode = mode.Equals("regex", StringComparison.OrdinalIgnoreCase) ? SearchMode.Regex : SearchMode.Contains;
-
-                var results = await fileStreamService.FileStreamSearchInFileAsync(path, file, search, searchMode, ct);
-
-
-                foreach (var r in results)
+                uniqueDict.TryAdd((r.Path, r.FileName, r.SearchPattern, r.LineNumber), new SearchMatchResult
                 {
-                    uniqueDict.TryAdd((r.Path, r.FileName, r.SearchPattern, r.LineNumber, r.LineContent), r);
-                    // uniqueDict.TryAdd((r.FileName, r.SearchPattern), r);
-                }
+                    Path = r.Path,
+                    FileName = r.FileName,
+                    SearchPattern = r.SearchPattern,
+                    LineNumber = r.LineNumber,
+                    LineContent = r.LineContent
+                });
             }
-            catch (IOException ex)
+            else
             {
-                Console.WriteLine();
-                Logger.Error($"Error reading file '{file}': {ex.Message}");
-
+                uniqueErrorDict.TryAdd((r.Path, r.FileName, r.SearchPattern, r.LineNumber), r);
             }
-            catch (Exception ex)
-            {
-                Console.WriteLine();
-                Logger.Error($"Unexpected error processing file '{file}': {ex.Message}");
-            }
-        });
 
+        }
+        #endregion
 
         #region Database
 
@@ -139,6 +147,7 @@ root.SetAction(async (parseResult, cancellationToken) =>
                 { "SearchPattern", "NVARCHAR(1000)" },
                 { "LineNumber", "INT"},
                 { "LineContent", "NVARCHAR(1000)"  }
+
             }, cancellationToken);
 
             await sqlService.DeleteAsync(tableName, "SearchPattern", search);
@@ -154,20 +163,35 @@ root.SetAction(async (parseResult, cancellationToken) =>
                 WriteIndented = true
             };
 
-
-
             string json = JsonSerializer.Serialize(uniqueDict.Values, options);
             Console.WriteLine();
             Logger.Success("Search results:");
             Console.WriteLine();
             Console.WriteLine(json);
             Console.WriteLine();
+
         }
         else
         {
             Console.WriteLine();
             Logger.Warning("No matches found.");
         }
+
+        if (uniqueErrorDict.Values?.Count > 0)
+        {
+            var options = new JsonSerializerOptions
+            {
+                WriteIndented = true
+            };
+
+            string json = JsonSerializer.Serialize(uniqueErrorDict.Values, options);
+            Console.WriteLine();
+            Logger.Error("Search results error:");
+            Console.WriteLine();
+            Console.WriteLine(json);
+            Console.WriteLine();
+        }
+
         #endregion
         await spinner.StopAsync("Search completed.");
         // Logger.Success("Search completed.");
